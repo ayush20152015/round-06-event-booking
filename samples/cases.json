@@ -1,0 +1,289 @@
+[
+  {
+    "title": "Hold two seats",
+    "explanation": "Two seats at 1500 cost 3000.",
+    "steps": [
+      {
+        "request": "POST /api/events",
+        "body": {
+          "name": "Jazz Night",
+          "startsAt": "2099-06-11T18:00:00.000Z",
+          "rows": 2,
+          "seatsPerRow": 5,
+          "pricePerSeat": 1500
+        },
+        "save": {
+          "event": "id"
+        },
+        "expect": {
+          "status": 201
+        }
+      },
+      {
+        "request": "POST /api/events/{{event}}/reservations",
+        "headers": {
+          "X-User-Id": "asha"
+        },
+        "body": {
+          "seats": [
+            "A1",
+            "A2"
+          ]
+        },
+        "expect": {
+          "status": 201,
+          "body": {
+            "userId": "asha",
+            "seats": [
+              "A1",
+              "A2"
+            ],
+            "total": 3000,
+            "status": "held",
+            "ticketCode": null
+          }
+        }
+      }
+    ]
+  },
+  {
+    "title": "Five requests for one seat",
+    "explanation": "Whatever the timing, only one of them gets it.",
+    "steps": [
+      {
+        "request": "POST /api/events",
+        "body": {
+          "name": "Jazz Night",
+          "startsAt": "2099-06-11T18:00:00.000Z",
+          "rows": 2,
+          "seatsPerRow": 5,
+          "pricePerSeat": 1500
+        },
+        "save": {
+          "event": "id"
+        },
+        "expect": {
+          "status": 201
+        }
+      },
+      {
+        "request": "POST /api/events/{{event}}/reservations",
+        "headers": {
+          "X-User-Id": "asha"
+        },
+        "body": {
+          "seats": [
+            "A1"
+          ]
+        },
+        "repeat": 5,
+        "atOnce": true,
+        "expect": {
+          "statuses": [
+            201,
+            409,
+            409,
+            409,
+            409
+          ]
+        }
+      },
+      {
+        "request": "GET /api/events/{{event}}/seats",
+        "expect": {
+          "status": 200,
+          "body": {
+            "available": 9,
+            "held": 1,
+            "booked": 0
+          }
+        }
+      }
+    ]
+  },
+  {
+    "title": "At most six seats for one person",
+    "explanation": "Four seats are held already, so three more are too many.",
+    "steps": [
+      {
+        "request": "POST /api/events",
+        "body": {
+          "name": "Jazz Night",
+          "startsAt": "2099-06-11T18:00:00.000Z",
+          "rows": 2,
+          "seatsPerRow": 5,
+          "pricePerSeat": 1500
+        },
+        "save": {
+          "event": "id"
+        },
+        "expect": {
+          "status": 201
+        }
+      },
+      {
+        "request": "POST /api/events/{{event}}/reservations",
+        "headers": {
+          "X-User-Id": "asha"
+        },
+        "body": {
+          "seats": [
+            "A1",
+            "A2",
+            "A3",
+            "A4"
+          ]
+        },
+        "expect": {
+          "status": 201
+        }
+      },
+      {
+        "request": "POST /api/events/{{event}}/reservations",
+        "headers": {
+          "X-User-Id": "asha"
+        },
+        "body": {
+          "seats": [
+            "B1",
+            "B2",
+            "B3"
+          ]
+        },
+        "expect": {
+          "status": 409,
+          "body": {
+            "error": {
+              "code": "SEAT_LIMIT_REACHED"
+            }
+          }
+        }
+      }
+    ]
+  },
+  {
+    "title": "Confirming a hold",
+    "explanation": "The ticket is issued and the seat becomes booked.",
+    "steps": [
+      {
+        "request": "POST /api/events",
+        "body": {
+          "name": "Jazz Night",
+          "startsAt": "2099-06-11T18:00:00.000Z",
+          "rows": 2,
+          "seatsPerRow": 5,
+          "pricePerSeat": 1500
+        },
+        "save": {
+          "event": "id"
+        },
+        "expect": {
+          "status": 201
+        }
+      },
+      {
+        "request": "POST /api/events/{{event}}/reservations",
+        "headers": {
+          "X-User-Id": "asha"
+        },
+        "body": {
+          "seats": [
+            "A1"
+          ]
+        },
+        "save": {
+          "reservation": "id"
+        },
+        "expect": {
+          "status": 201
+        }
+      },
+      {
+        "request": "POST /api/reservations/{{reservation}}/confirm",
+        "headers": {
+          "X-User-Id": "asha"
+        },
+        "expect": {
+          "status": 200,
+          "body": {
+            "status": "confirmed",
+            "ticketCode": "TICKET-000001"
+          }
+        }
+      },
+      {
+        "request": "GET /api/events/{{event}}/seats",
+        "expect": {
+          "status": 200,
+          "body": {
+            "available": 9,
+            "held": 0,
+            "booked": 1
+          }
+        }
+      }
+    ]
+  },
+  {
+    "title": "Cancelling a booking too late",
+    "explanation": "The event starts in one hour. Bookings are final during the last 24 hours.",
+    "steps": [
+      {
+        "request": "POST /api/events",
+        "body": {
+          "name": "Jazz Night",
+          "startsAt": "{{inHours:1}}",
+          "rows": 2,
+          "seatsPerRow": 5,
+          "pricePerSeat": 1500
+        },
+        "save": {
+          "event": "id"
+        },
+        "expect": {
+          "status": 201
+        }
+      },
+      {
+        "request": "POST /api/events/{{event}}/reservations",
+        "headers": {
+          "X-User-Id": "asha"
+        },
+        "body": {
+          "seats": [
+            "A1"
+          ]
+        },
+        "save": {
+          "reservation": "id"
+        },
+        "expect": {
+          "status": 201
+        }
+      },
+      {
+        "request": "POST /api/reservations/{{reservation}}/confirm",
+        "headers": {
+          "X-User-Id": "asha"
+        },
+        "expect": {
+          "status": 200
+        }
+      },
+      {
+        "request": "POST /api/reservations/{{reservation}}/cancel",
+        "headers": {
+          "X-User-Id": "asha"
+        },
+        "expect": {
+          "status": 409,
+          "body": {
+            "error": {
+              "code": "CANCELLATION_CLOSED"
+            }
+          }
+        }
+      }
+    ]
+  }
+]
